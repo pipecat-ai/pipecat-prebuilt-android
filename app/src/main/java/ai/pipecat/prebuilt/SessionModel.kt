@@ -32,6 +32,8 @@ import ai.pipecat.client.types.UserInputData
 import ai.pipecat.client.types.UserLLMText
 import ai.pipecat.client.types.Value
 import android.app.Application
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,8 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var client: PipecatClient<*, *>? = null
+
+    private val audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     /** Tells the current client's callbacks from those of a client already left. */
     private var generation = 0
@@ -127,6 +131,11 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
         client = newClient
         inSession = true
         SessionService.start(getApplication())
+        if (endpoint.transport == TransportKind.SmallWebRTC) {
+            // SmallWebRTC leaves the phone in its media mode, where the voice-call echo canceller
+            // doesn't run and the bot hears itself through the speaker. Daily sets this mode itself.
+            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        }
 
         val request = APIRequest(endpoint.startUrl, endpoint.transport.startRequestData)
         events.add("startBot", request.endpoint)
@@ -156,6 +165,9 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
         inSession = false
         botSpeaking = false
         SessionService.stop(getApplication())
+        if (endpoint?.transport == TransportKind.SmallWebRTC) {
+            audioManager.mode = AudioManager.MODE_NORMAL
+        }
         current.disconnect().withCallback { current.release() }
     }
 
