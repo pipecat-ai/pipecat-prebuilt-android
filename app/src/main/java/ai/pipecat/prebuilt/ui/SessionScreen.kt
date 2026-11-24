@@ -87,8 +87,7 @@ fun SessionScreen(model: SessionModel, onToggleCamera: () -> Unit) {
     val botVideo = model.botVideo
     val localVideo = model.tracks?.local?.video?.takeIf { model.camEnabled }
 
-    var controlsVisible by rememberSaveable { mutableStateOf(false) }
-    var controlsEverShown by rememberSaveable { mutableStateOf(false) }
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var panelsOpen by rememberSaveable { mutableStateOf(false) }
     var audioOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -106,7 +105,6 @@ fun SessionScreen(model: SessionModel, onToggleCamera: () -> Unit) {
                 .fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     controlsVisible = !controlsVisible
-                    controlsEverShown = true
                 }
         ) {
             if (botVideo != null) {
@@ -133,11 +131,6 @@ fun SessionScreen(model: SessionModel, onToggleCamera: () -> Unit) {
                         onSend = model::sendText,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp + controlsHeight),
                     )
-                    if (!controlsEverShown) {
-                        ControlsHint(Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 4.dp))
-                    }
                 }
             }
 
@@ -161,13 +154,6 @@ fun SessionScreen(model: SessionModel, onToggleCamera: () -> Unit) {
                     .clickable { model.flipCamera() }) {
                     VideoTrack(transport, localVideo, Modifier.fillMaxSize(), onTop = true)
                 }
-            }
-
-            if (botVideo != null && !controlsEverShown) {
-                ControlsHint(Modifier
-                    .align(Alignment.BottomCenter)
-                    .systemBarsPadding()
-                    .padding(bottom = 4.dp))
             }
 
             AnimatedVisibility(
@@ -206,16 +192,6 @@ fun SessionScreen(model: SessionModel, onToggleCamera: () -> Unit) {
             AudioOutputs(model, onSelected = { audioOpen = false })
         }
     }
-}
-
-@Composable
-private fun ControlsHint(modifier: Modifier) {
-    Text(
-        "Tap the screen to show controls",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
 }
 
 @Composable
