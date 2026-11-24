@@ -15,9 +15,17 @@ Run a bot with Pipecat's development runner, as for the web prebuilt:
 python bot.py
 ```
 
-The phone reaches the bot at the computer's address on the local network, such as `192.168.1.20:7860`; start the runner with `--host 0.0.0.0` so it listens there. From the Android emulator, the computer is `10.0.2.2:7860`.
+The phone reaches the bot at the computer's address on the local network, such as `192.168.1.20:7860`, so start the runner with `--host 0.0.0.0` to have it listen there:
 
-A link or QR code holding `pipecat://connect?url=<bot URL>&transport=<smallwebrtc|daily>` opens the app and connects. A QR code holding a plain URL connects with the transport picked on the Connect screen.
+```bash
+python bot.py --host 0.0.0.0
+```
+
+The runner then prints a QR code of the bot's link. Scan it with the app, or with the phone's camera, which opens the app. From the Android emulator, the computer is `10.0.2.2:7860`.
+
+A link or QR code holding `pipecat://connect?url=<bot URL>&transport=<smallwebrtc|daily>` opens the app and connects; without `transport`, the app uses the one picked on the Connect screen. A QR code holding a plain URL connects the same way.
+
+The scanner is a Google Play services module. A Play install downloads it along with the app; otherwise the first scan downloads it.
 
 ## Building
 

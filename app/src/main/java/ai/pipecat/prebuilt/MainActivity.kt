@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -20,9 +21,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanner
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+
+private const val TAG = "PipecatPlayground"
 
 class MainActivity : ComponentActivity() {
 
@@ -122,11 +131,60 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens Play services' QR scanner, downloading it first if this device doesn't have it yet. */
     private fun scan() {
         val options = GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
+        val scanner = GmsBarcodeScanning.getClient(this, options)
+        val modules = ModuleInstall.getClient(this)
+        modules.areModulesAvailable(scanner)
+            .addOnSuccessListener { availability ->
+                if (availability.areModulesAvailable()) {
+                    startScan(scanner)
+                } else {
+                    installScanner(modules, scanner)
+                }
+            }
+            .addOnFailureListener(::scanFailed)
+    }
+
+    private fun installScanner(modules: ModuleInstallClient, scanner: GmsBarcodeScanner) {
+        Toast.makeText(this, "Downloading the QR scanner…", Toast.LENGTH_SHORT).show()
+        val listener = object : InstallStatusListener {
+            override fun onInstallStatusUpdated(update: ModuleInstallStatusUpdate) {
+                when (update.installState) {
+                    ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED -> {
+                        modules.unregisterListener(this)
+                        startScan(scanner)
+                    }
+                    ModuleInstallStatusUpdate.InstallState.STATE_FAILED,
+                    ModuleInstallStatusUpdate.InstallState.STATE_CANCELED -> {
+                        modules.unregisterListener(this)
+                        scanFailed(Exception("The QR scanner couldn't be downloaded (code ${update.errorCode})."))
+                    }
+                }
+            }
+        }
+        val request = ModuleInstallRequest.newBuilder()
+            .addApi(scanner)
+            .setListener(listener)
+            .build()
+        modules.installModules(request)
+            .addOnSuccessListener { response ->
+                if (response.areModulesAlreadyInstalled()) {
+                    modules.unregisterListener(listener)
+                    startScan(scanner)
+                }
+            }
+            .addOnFailureListener {
+                modules.unregisterListener(listener)
+                scanFailed(it)
+            }
+    }
+
+    private fun startScan(scanner: GmsBarcodeScanner) {
+        scanner.startScan()
             .addOnSuccessListener { code ->
                 val endpoint = BotEndpoint.parse(code.rawValue.orEmpty(), transport)
                 if (endpoint != null) {
@@ -135,8 +193,11 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this, "That QR code holds no bot URL.", Toast.LENGTH_LONG).show()
                 }
             }
-            .addOnFailureListener {
-                Toast.makeText(this, "Couldn't scan: ${it.message}", Toast.LENGTH_LONG).show()
-            }
+            .addOnFailureListener(::scanFailed)
+    }
+
+    private fun scanFailed(error: Exception) {
+        Log.w(TAG, "QR scan failed", error)
+        Toast.makeText(this, "Couldn't scan: ${error.message}", Toast.LENGTH_LONG).show()
     }
 }
