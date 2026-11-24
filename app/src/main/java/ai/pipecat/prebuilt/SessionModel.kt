@@ -296,14 +296,11 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
             if (current) this@SessionModel.tracks = tracks
         }
 
-        // The transports still report the local level through the deprecated callback, which the
-        // SDK also calls from onLocalAudioLevel, so this hears both.
-        @Deprecated("Use onLocalAudioLevel instead.")
-        override fun onUserAudioLevel(level: Float) {
+        override fun onClientUserAudioLevel(level: Float) {
             if (current) localLevel = level
         }
 
-        override fun onRemoteAudioLevel(level: Float, participant: Participant) {
+        override fun onClientBotAudioLevel(level: Float) {
             if (current) botLevel = level
         }
 
@@ -371,11 +368,11 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
 
         // The bot's own measures, sent when its pipeline enables them, for transports such as
         // SmallWebRTC that report no levels.
-        override fun onUserAudioLevel(data: AudioLevelData) {
+        override fun onServerUserAudioLevel(data: AudioLevelData) {
             if (current) localLevel = data.value.toFloat()
         }
 
-        override fun onBotAudioLevel(data: AudioLevelData) {
+        override fun onServerBotAudioLevel(data: AudioLevelData) {
             if (current) botLevel = data.value.toFloat()
         }
 
