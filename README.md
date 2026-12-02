@@ -43,3 +43,9 @@ pipecatClientPath=../pipecat-client-android
 ```
 
 The transports are then built against that checkout too. A composite build allows one Android Gradle plugin version, so the app uses the same AGP version as the SDK.
+
+To also use a local checkout of [pipecat-client-android-transports](https://github.com/pipecat-ai/pipecat-client-android-transports), for the Daily and SmallWebRTC transports, set its path as well:
+
+```properties
+pipecatTransportsPath=../pipecat-client-android-transports
+```
