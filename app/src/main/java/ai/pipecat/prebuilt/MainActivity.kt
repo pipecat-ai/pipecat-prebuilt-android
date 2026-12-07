@@ -33,7 +33,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
-private const val TAG = "PipecatPlayground"
+private const val TAG = "PipecatPrebuilt"
 
 class MainActivity : ComponentActivity() {
 

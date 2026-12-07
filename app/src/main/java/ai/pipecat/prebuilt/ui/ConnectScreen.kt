@@ -80,7 +80,7 @@ fun ConnectScreen(
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Pipecat Playground", style = MaterialTheme.typography.headlineSmall)
+            Text("Pipecat Prebuilt", style = MaterialTheme.typography.headlineSmall)
             Text(
                 "Talk to a Pipecat bot. Run it with `python bot.py`, then scan the QR code it " +
                     "prints or type its address.",
