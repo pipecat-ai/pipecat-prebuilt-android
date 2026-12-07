@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallClient
@@ -30,15 +31,13 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.launch
 
 private const val TAG = "PipecatPlayground"
 
 class MainActivity : ComponentActivity() {
 
     private val model: SessionModel by viewModels()
-
-    /** The transport picked on the Connect screen, for a scanned URL that names none. */
-    private var transport by mutableStateOf(TransportKind.SmallWebRTC)
 
     private var pendingConnect: BotEndpoint? = null
 
@@ -61,7 +60,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        model.recent.firstOrNull()?.let { transport = it.transport }
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
@@ -78,12 +76,19 @@ class MainActivity : ComponentActivity() {
                     ConnectScreen(
                         url = url,
                         onUrlChange = { url = it },
-                        transport = transport,
-                        onTransportChange = { transport = it },
                         recent = model.recent,
-                        onConnect = ::connect,
+                        checking = model.checking != null,
+                        choice = model.choice,
+                        onConnect = { open(BotTarget(url.trim())) },
+                        onOpenRecent = { open(BotTarget(it.url, it.transport)) },
+                        onPickRecent = { open(BotTarget(it.url), pick = true) },
                         onScan = ::scan,
                         onForget = model::forget,
+                        onPick = {
+                            model.choice = null
+                            connect(it)
+                        },
+                        onDismissChoice = { model.choice = null },
                     )
                 }
             }
@@ -98,11 +103,24 @@ class MainActivity : ComponentActivity() {
     /** Connects to the bot a `pipecat://connect` link names. */
     private fun handleIntent(intent: Intent?) {
         val link = intent?.data?.takeIf { it.scheme == "pipecat" } ?: return
-        BotEndpoint.parse(link.toString(), transport)?.let(::connect)
+        BotTarget.parse(link.toString())?.let { open(it) }
+    }
+
+    /**
+     * Connects to [target] with the transport its runner's `/status` settles, or once the user
+     * picks one in the sheet the Connect screen shows.
+     */
+    private fun open(target: BotTarget, pick: Boolean = false) {
+        lifecycleScope.launch {
+            when (val opened = model.open(target, pick)) {
+                is Opened.Connect -> connect(opened.endpoint)
+                is Opened.Failed -> Toast.makeText(this@MainActivity, opened.message, Toast.LENGTH_LONG).show()
+                Opened.Asking, Opened.Replaced -> Unit
+            }
+        }
     }
 
     private fun connect(endpoint: BotEndpoint) {
-        transport = endpoint.transport
         val needed = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -186,9 +204,9 @@ class MainActivity : ComponentActivity() {
     private fun startScan(scanner: GmsBarcodeScanner) {
         scanner.startScan()
             .addOnSuccessListener { code ->
-                val endpoint = BotEndpoint.parse(code.rawValue.orEmpty(), transport)
-                if (endpoint != null) {
-                    connect(endpoint)
+                val target = BotTarget.parse(code.rawValue.orEmpty())
+                if (target != null) {
+                    open(target)
                 } else {
                     Toast.makeText(this, "That QR code holds no bot URL.", Toast.LENGTH_LONG).show()
                 }

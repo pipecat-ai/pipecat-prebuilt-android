@@ -109,6 +109,51 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
 
     private val json = Json { prettyPrint = true }
 
+    /** The URL whose `/status` is being read, before connecting. */
+    var checking by mutableStateOf<String?>(null)
+        private set
+
+    /** Set when the transport can't be chosen without the user; cleared when the picker closes. */
+    var choice by mutableStateOf<TransportChoice?>(null)
+
+    /** Tells the latest [open] from one the user has since replaced. */
+    private var opening = 0
+
+    /**
+     * Finds the transport to reach [target] with, from its runner's `/status`: the one the target
+     * names (from a link or a recent bot), or the only one. Otherwise, or when [pick] is set, it
+     * leaves the user to pick from [choice], with the one used most recently with this bot marked.
+     * Connecting is left to the caller, which asks for permissions first.
+     */
+    suspend fun open(target: BotTarget, pick: Boolean = false): Opened {
+        val attempt = ++opening
+        checking = target.url
+        choice = null
+        val transports = BotTransports.fetch(target.url)
+        if (attempt != opening) return Opened.Replaced
+        checking = null
+
+        val supported = transports.supported
+        if (supported.isEmpty()) {
+            val offered = (transports as? BotTransports.Known)?.offered.orEmpty()
+            return Opened.Failed(
+                if (offered.isNotEmpty()) {
+                    "This bot runs with ${offered.joinToString()}, which the app doesn't support."
+                } else {
+                    "This bot's runner lists no transports."
+                }
+            )
+        }
+        if (!pick) {
+            transports.choose(target.transport)?.let {
+                return Opened.Connect(BotEndpoint(target.url, it))
+            }
+        }
+        val lastUsed = recent.firstOrNull { it.url == target.url }?.transport
+        choice = TransportChoice(target.url, supported, lastUsed?.takeIf { it in supported })
+        return Opened.Asking
+    }
+
     fun connect(endpoint: BotEndpoint) {
         leave()
         recent = recentBots.add(endpoint)
@@ -409,4 +454,27 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
 
         override fun onParticipantLeft(participant: Participant) = log("participantLeft", participant.toString())
     }
+}
+
+/** A bot whose transport the user picks, from those it and the app support. */
+data class TransportChoice(
+    val url: String,
+    val options: List<TransportKind>,
+    /** The transport used most recently with this bot, if it is one of the options. */
+    val lastUsed: TransportKind?,
+)
+
+/** What [SessionModel.open] found. */
+sealed interface Opened {
+    /** The transport is settled: connect to [endpoint]. */
+    data class Connect(val endpoint: BotEndpoint) : Opened
+
+    /** The bot can't be reached with any transport the app supports. */
+    data class Failed(val message: String) : Opened
+
+    /** The user picks the transport from [SessionModel.choice]. */
+    data object Asking : Opened
+
+    /** A later [SessionModel.open] took over. */
+    data object Replaced : Opened
 }
