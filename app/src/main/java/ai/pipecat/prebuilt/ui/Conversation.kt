@@ -7,6 +7,7 @@ import ai.pipecat.prebuilt.TranscriptItem
 import ai.pipecat.prebuilt.UserMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,7 +99,16 @@ private fun BotBubble(message: BotMessage, mode: TextMode) {
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.widthIn(max = 300.dp),
         ) {
-            Text(text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                message.speaker?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(text)
+            }
         }
     }
 }
