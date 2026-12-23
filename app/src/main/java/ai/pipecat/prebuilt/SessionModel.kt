@@ -26,6 +26,7 @@ import ai.pipecat.client.types.STTRawTextData
 import ai.pipecat.client.types.SystemLog
 import ai.pipecat.client.types.TTSRawText
 import ai.pipecat.client.types.Tracks
+import ai.pipecat.client.types.TranscriptionSpeaker
 import ai.pipecat.client.types.Transcript as UserTranscript
 import ai.pipecat.client.types.TransportState
 import ai.pipecat.client.types.UserInputData
@@ -296,6 +297,9 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
         /** The last spoken status logged for each segment, so progress updates log only once. */
         private val loggedStatus = mutableMapOf<Int, BotOutputData.SpokenStatus?>()
 
+        /** The bot's voice last logged (RTVI 2.5.0+), so a change of speaker logs once. */
+        private var loggedSpeaker: TranscriptionSpeaker? = null
+
         override fun onBackendError(message: String) {
             if (!current) return
             error = message
@@ -389,6 +393,12 @@ class SessionModel(app: Application) : AndroidViewModel(app) {
         override fun onBotOutput(data: BotOutputData) {
             if (!current) return
             transcript.onBotOutput(data)
+            data.speaker?.let { speaker ->
+                if (speaker != loggedSpeaker) {
+                    loggedSpeaker = speaker
+                    log("botSpeaker", speaker)
+                }
+            }
             if (data.outputType == BotOutputType.Word) return
             val segment = data.segmentId
             if (segment == null || loggedStatus[segment] != data.spokenStatus || segment !in loggedStatus) {

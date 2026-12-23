@@ -22,7 +22,15 @@ sealed interface TranscriptItem {
 
 data class UserMessage(override val id: Long, val text: String, val final: Boolean) : TranscriptItem
 
-data class BotMessage(override val id: Long, val segments: List<BotSegment>) : TranscriptItem
+/**
+ * What the bot said in one turn. [speaker] names which of the bot's voices said it, when the bot
+ * speaks with several (RTVI 2.5.0+), and is null otherwise.
+ */
+data class BotMessage(
+    override val id: Long,
+    val segments: List<BotSegment>,
+    val speaker: String? = null,
+) : TranscriptItem
 
 /**
  * A sentence, or text of another type, the bot said, and how much of it has been spoken.
@@ -77,9 +85,6 @@ class Transcript {
 
     private fun onText(data: BotOutputData) {
         val message = items.lastOrNull() as? BotMessage
-        val index = message?.segments?.indexOfFirst {
-            data.segmentId != null && it.segmentId == data.segmentId
-        } ?: -1
 
         val spokenChars = when {
             data.willBeSpoken == false -> data.text.length
@@ -88,19 +93,28 @@ class Transcript {
             else -> 0
         }
 
-        if (message != null && index >= 0) {
-            val segments = message.segments.toMutableList()
-            val segment = segments[index]
-            segments[index] = segment.copy(spokenChars = maxOf(segment.spokenChars, spokenChars))
-            items[items.lastIndex] = message.copy(segments = segments)
-            return
+        // The segment's message: the last one, or an earlier one of this turn when the bot speaks
+        // with several voices and the next voice's text arrived before this one finished.
+        if (data.segmentId != null) {
+            for (i in items.indices.reversed()) {
+                val earlier = items[i] as? BotMessage ?: break
+                val index = earlier.segments.indexOfFirst { it.segmentId == data.segmentId }
+                if (index < 0) continue
+                val segments = earlier.segments.toMutableList()
+                val segment = segments[index]
+                segments[index] = segment.copy(spokenChars = maxOf(segment.spokenChars, spokenChars))
+                items[i] = earlier.copy(segments = segments)
+                return
+            }
         }
 
         val segment = BotSegment(data.segmentId, data.text, spokenChars)
-        if (message != null) {
+        val speaker = data.speaker?.label
+        if (message != null && message.speaker == speaker) {
             items[items.lastIndex] = message.copy(segments = message.segments + segment)
         } else {
-            items.add(BotMessage(nextId++, listOf(segment)))
+            // A new turn, or another of the bot's voices, starts a new message.
+            items.add(BotMessage(nextId++, listOf(segment), speaker))
         }
     }
 

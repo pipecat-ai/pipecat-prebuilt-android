@@ -243,7 +243,15 @@ private fun Caption(model: SessionModel, modifier: Modifier) {
     val text = botText(listOf(segment), model.textMode, Color.White)
     if (text.isEmpty()) return
     Surface(shape = RoundedCornerShape(12.dp), color = Color.Black.copy(alpha = 0.6f), modifier = modifier) {
-        Text(text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            message.speaker?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+            }
+            Text(text, textAlign = TextAlign.Center)
+        }
     }
 }
 
